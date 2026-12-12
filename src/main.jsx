@@ -74,6 +74,52 @@ const socialLinks = [
   },
 ];
 
+const certifications = [
+  {
+    title: "AWS Certified Cloud Practitioner",
+    issuer: "Amazon Web Services",
+    date: "Jun 24, 2026 · Valid through Jun 24, 2029",
+    type: "Professional certification",
+    href: "https://aws.amazon.com/verification",
+  },
+  {
+    title: "Cybersecurity Virtual Internship",
+    issuer: "AICTE · EduSkills · K L University",
+    date: "Apr – Jun 2026",
+    type: "8-week internship",
+  },
+  {
+    title: "AI in Cybersecurity Fundamentals",
+    issuer: "Palo Alto Networks",
+    date: "May 17, 2026",
+    type: "Certificate",
+  },
+  {
+    title: "Cloud Security Fundamentals",
+    issuer: "Palo Alto Networks",
+    date: "May 16, 2026",
+    type: "Certificate",
+  },
+  {
+    title: "Network Security Fundamentals",
+    issuer: "Palo Alto Networks",
+    date: "May 16, 2026",
+    type: "Certificate",
+  },
+  {
+    title: "Security Operations Fundamentals",
+    issuer: "Palo Alto Networks",
+    date: "May 16, 2026",
+    type: "Certificate",
+  },
+  {
+    title: "Cybersecurity Fundamentals",
+    issuer: "Palo Alto Networks",
+    date: "May 16, 2026",
+    type: "Certificate",
+  },
+];
+
 const emailAddress = "saidhanushkumar.atllao4@gmail.com";
 const projectInquiryHref = `mailto:${emailAddress}?subject=${encodeURIComponent(
   "Project inquiry"
@@ -363,7 +409,7 @@ function Education() {
           <span>Education</span>
         </div>
         <div className="education-content">
-          <p className="eyebrow">Education</p>
+          <p className="eyebrow">Academic background</p>
           <h2>
             B.Tech in Computer Science
             <br />
@@ -372,6 +418,41 @@ function Education() {
           <p className="education-note">KL University · India</p>
         </div>
         <span className="education-symbol" aria-hidden="true">✳</span>
+      </div>
+      <div className="section-shell certifications">
+        <div className="certifications-heading">
+          <div>
+            <p className="eyebrow">Credentials</p>
+            <h3>Certifications & Experience</h3>
+          </div>
+          <p>{certifications.length} professional learning milestones</p>
+        </div>
+        <div className="certification-grid">
+          {certifications.map((certificate, index) => (
+            <article className="certification-card" key={certificate.title}>
+              <div className="certification-card-top">
+                <span className="certification-number">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <span className="certification-type">{certificate.type}</span>
+              </div>
+              <h4>{certificate.title}</h4>
+              <p className="certification-issuer">{certificate.issuer}</p>
+              <p className="certification-date">{certificate.date}</p>
+              {certificate.href && (
+                <a
+                  className="certification-link"
+                  href={certificate.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Verify ${certificate.title}`}
+                >
+                  Verify credential <ArrowIcon diagonal />
+                </a>
+              )}
+            </article>
+          ))}
+        </div>
       </div>
     </section>
   );
