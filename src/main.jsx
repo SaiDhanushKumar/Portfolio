@@ -148,7 +148,7 @@ function ArrowIcon({ diagonal = false }) {
   );
 }
 
-function Header() {
+function Header({ activeSection }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   function closeMenu() {
@@ -184,7 +184,13 @@ function Header() {
           aria-label="Main navigation"
         >
           {navItems.map(([label, href]) => (
-            <a key={href} href={href} onClick={closeMenu}>
+            <a
+              key={href}
+              href={href}
+              className={activeSection === href.slice(1) ? "is-active" : ""}
+              aria-current={activeSection === href.slice(1) ? "location" : undefined}
+              onClick={closeMenu}
+            >
               {label}
             </a>
           ))}
@@ -391,11 +397,12 @@ function Projects() {
       >
         <p>Applications and creative work I’ve been building.</p>
       </SectionHeading>
-      <div className="projects-grid">
+      <div className="projects-grid" tabIndex="0" aria-label="Selected projects, scroll horizontally">
         {projects.map((project) => (
           <ProjectCard key={project.name} project={project} />
         ))}
       </div>
+      <p className="projects-hint">Scroll to explore <span aria-hidden="true">→</span></p>
     </section>
   );
 }
@@ -522,31 +529,45 @@ function CursorGlow() {
   useEffect(() => {
     const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-
     if (!finePointer.matches || reducedMotion.matches) return;
 
     const { body } = document;
     let pointerX = 0;
     let pointerY = 0;
+    let ringX = 0;
+    let ringY = 0;
     let animationFrame = 0;
+    const ring = document.querySelector(".cursor-ring");
 
     function updatePointer(event) {
       pointerX = event.clientX;
       pointerY = event.clientY;
+      body.style.setProperty("--cursor-x", `${pointerX}px`);
+      body.style.setProperty("--cursor-y", `${pointerY}px`);
+      body.classList.add("cursor-glow-visible");
 
       if (animationFrame) return;
 
-      animationFrame = window.requestAnimationFrame(() => {
-        body.style.setProperty("--cursor-x", `${pointerX}px`);
-        body.style.setProperty("--cursor-y", `${pointerY}px`);
-        body.classList.add("cursor-glow-visible");
+      animationFrame = window.requestAnimationFrame(animateRing);
+    }
+
+    function animateRing() {
+      ringX += (pointerX - ringX) * 0.16;
+      ringY += (pointerY - ringY) * 0.16;
+      ring.style.left = `${ringX}px`;
+      ring.style.top = `${ringY}px`;
+
+      if (Math.abs(pointerX - ringX) > 0.1 || Math.abs(pointerY - ringY) > 0.1) {
+        animationFrame = window.requestAnimationFrame(animateRing);
+      } else {
         animationFrame = 0;
-      });
+      }
     }
 
     function hidePointerGlow() {
       body.classList.remove("cursor-glow-visible");
       body.classList.remove("cursor-glow-pressed");
+      body.classList.remove("cursor-glow-hovered");
     }
 
     function pressPointer() {
@@ -557,7 +578,34 @@ function CursorGlow() {
       body.classList.remove("cursor-glow-pressed");
     }
 
+    function updateHover(event) {
+      const target = event.target instanceof Element
+        ? event.target.closest("a, button, [data-cursor-hover]")
+        : null;
+      body.classList.toggle("cursor-glow-hovered", Boolean(target));
+
+      const magnetic = target && target.matches(".button, .project-link");
+      if (!magnetic) return;
+
+      const bounds = target.getBoundingClientRect();
+      const x = (event.clientX - bounds.left - bounds.width / 2) * 0.12;
+      const y = (event.clientY - bounds.top - bounds.height / 2) * 0.12;
+      target.style.setProperty("--magnet-x", `${x}px`);
+      target.style.setProperty("--magnet-y", `${y}px`);
+    }
+
+    function clearMagnet(event) {
+      const target = event.target instanceof Element
+        ? event.target.closest(".button, .project-link")
+        : null;
+      if (!target || (event.relatedTarget instanceof Node && target.contains(event.relatedTarget))) return;
+      target.style.removeProperty("--magnet-x");
+      target.style.removeProperty("--magnet-y");
+    }
+
     window.addEventListener("pointermove", updatePointer, { passive: true });
+    window.addEventListener("pointermove", updateHover, { passive: true });
+    window.addEventListener("pointerout", clearMagnet);
     window.addEventListener("pointerdown", pressPointer);
     window.addEventListener("pointerup", releasePointer);
     window.addEventListener("pointercancel", releasePointer);
@@ -566,6 +614,8 @@ function CursorGlow() {
 
     return () => {
       window.removeEventListener("pointermove", updatePointer);
+      window.removeEventListener("pointermove", updateHover);
+      window.removeEventListener("pointerout", clearMagnet);
       window.removeEventListener("pointerdown", pressPointer);
       window.removeEventListener("pointerup", releasePointer);
       window.removeEventListener("pointercancel", releasePointer);
@@ -574,20 +624,143 @@ function CursorGlow() {
       if (animationFrame) window.cancelAnimationFrame(animationFrame);
       body.classList.remove("cursor-glow-visible");
       body.classList.remove("cursor-glow-pressed");
+      body.classList.remove("cursor-glow-hovered");
       body.style.removeProperty("--cursor-x");
       body.style.removeProperty("--cursor-y");
+      document.querySelectorAll(".button, .project-link").forEach((element) => {
+        element.style.removeProperty("--magnet-x");
+        element.style.removeProperty("--magnet-y");
+      });
     };
   }, []);
 
-  return <span className="cursor-reticle" aria-hidden="true" />;
+  return (
+    <>
+      <span className="cursor-ring" aria-hidden="true" />
+      <span className="cursor-reticle" aria-hidden="true" />
+    </>
+  );
+}
+
+function ScrollExperience({ onSectionChange }) {
+  useEffect(() => {
+    const root = document.documentElement;
+    const sectionIds = ["home", "about", "skills", "projects", "education", "contact"];
+    const sections = sectionIds.map((id) => document.getElementById(id)).filter(Boolean);
+    const revealNodes = document.querySelectorAll(
+      ".hero-copy, .hero-art, .section-heading, .about-grid, .hobbies-strip, .skill-card, .project-card, .education-content, .certifications-heading, .certification-card, .contact-card"
+    );
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let scrollFrame = 0;
+
+    let revealObserver;
+    let sectionObserver;
+    if ("IntersectionObserver" in window) {
+      if (!reducedMotion) {
+        root.classList.add("motion-ready");
+        revealNodes.forEach((node) => node.setAttribute("data-reveal", ""));
+        revealObserver = new IntersectionObserver(
+          (entries, observer) => {
+            entries.forEach((entry) => {
+              if (!entry.isIntersecting) return;
+              entry.target.classList.add("is-revealed");
+              observer.unobserve(entry.target);
+            });
+          },
+          { threshold: 0.12, rootMargin: "0px 0px -6% 0px" }
+        );
+        revealNodes.forEach((node) => revealObserver.observe(node));
+      }
+      sectionObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            entry.target.classList.toggle("is-in-view", entry.isIntersecting);
+            if (entry.isIntersecting) onSectionChange(entry.target.id);
+          });
+        },
+        { rootMargin: "-38% 0px -52% 0px", threshold: 0 }
+      );
+      sections.forEach((section) => sectionObserver.observe(section));
+    }
+
+    function updateScrollEffects() {
+      const scrollRange = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = scrollRange > 0 ? window.scrollY / scrollRange : 0;
+      root.style.setProperty("--page-progress", String(progress));
+      const hero = document.querySelector(".hero-art");
+      if (hero && !reducedMotion) {
+        hero.style.setProperty("--hero-parallax", `${Math.min(window.scrollY * 0.08, 56)}px`);
+      }
+      scrollFrame = 0;
+    }
+
+    function onScroll() {
+      if (!scrollFrame) scrollFrame = window.requestAnimationFrame(updateScrollEffects);
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    updateScrollEffects();
+
+    return () => {
+      if (revealObserver) revealObserver.disconnect();
+      if (sectionObserver) sectionObserver.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
+      root.classList.remove("motion-ready");
+      root.style.removeProperty("--page-progress");
+      sections.forEach((section) => section.classList.remove("is-in-view"));
+      revealNodes.forEach((node) => {
+        node.removeAttribute("data-reveal");
+        node.classList.remove("is-revealed");
+      });
+      const hero = document.querySelector(".hero-art");
+      if (hero) hero.style.removeProperty("--hero-parallax");
+    };
+  }, [onSectionChange]);
+
+  return null;
+}
+
+function SectionProgress({ activeSection }) {
+  const sections = [
+    ["home", "Home"],
+    ["about", "About"],
+    ["skills", "Skills"],
+    ["projects", "Projects"],
+    ["education", "Education"],
+    ["contact", "Contact"],
+  ];
+
+  return (
+    <nav className="section-progress" aria-label="Section progress">
+      <span className="progress-track" aria-hidden="true">
+        <span className="progress-fill" />
+      </span>
+      {sections.map(([id, label], index) => (
+        <a
+          key={id}
+          href={`#${id}`}
+          className={activeSection === id ? "is-active" : ""}
+          aria-label={`${String(index + 1).padStart(2, "0")} ${label}`}
+          aria-current={activeSection === id ? "location" : undefined}
+        >
+          <span>{String(index + 1).padStart(2, "0")}</span>
+        </a>
+      ))}
+    </nav>
+  );
 }
 
 function App() {
+  const [activeSection, setActiveSection] = useState("home");
+
   return (
     <>
+      <ScrollExperience onSectionChange={setActiveSection} />
       <CursorGlow />
+      <SectionProgress activeSection={activeSection} />
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <Header />
+      <Header activeSection={activeSection} />
       <main id="main-content">
         <Hero />
         <About />
